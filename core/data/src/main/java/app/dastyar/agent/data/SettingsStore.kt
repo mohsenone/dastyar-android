@@ -33,6 +33,10 @@ data class SettingsSnapshot(
     val colorMode: String = Appearance.BRAND,
     /** auto, fa, or en. Auto follows the app language. */
     val voiceLanguage: String = VoicePreference.AUTO,
+    /** tinyava or system. Missing and unknown values are tiny-ava, including upgraded installs. */
+    val persianEngine: String = PersianEnginePreference.TINY_AVA,
+    /** parisa or mana. Voice id 1 is not a choice. */
+    val persianVoice: String = PersianVoicePreference.PARISA,
 )
 
 @Singleton
@@ -79,6 +83,10 @@ class SettingsStore @Inject constructor(
 
     suspend fun setVoiceLanguage(language: String) = edit { it[VOICE] = VoicePreference.normalize(language) }
 
+    suspend fun setPersianEngine(engine: String) = edit { it[PERSIAN_ENGINE] = PersianEnginePreference.normalize(engine) }
+
+    suspend fun setPersianVoice(voice: String) = edit { it[PERSIAN_VOICE] = PersianVoicePreference.normalize(voice) }
+
     private suspend fun edit(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         store.edit(block)
     }
@@ -98,7 +106,31 @@ class SettingsStore @Inject constructor(
         val THEME = stringPreferencesKey("theme_mode")
         val COLOR = stringPreferencesKey("color_mode")
         val VOICE = stringPreferencesKey("voice_language")
+        val PERSIAN_ENGINE = stringPreferencesKey("persian_engine")
+        val PERSIAN_VOICE = stringPreferencesKey("persian_voice")
     }
+}
+
+/** Offline Persian speech. A missing key stays tiny-ava on new and upgraded installs. */
+object PersianEnginePreference {
+    const val TINY_AVA = "tinyava"
+    const val SYSTEM = "system"
+
+    fun normalize(raw: String?): String =
+        if (raw.equals(SYSTEM, ignoreCase = true)) SYSTEM else TINY_AVA
+}
+
+/** Parisa is voice id 0. Mana is voice id 2. Id 1 (voa_man) is never stored or returned. */
+object PersianVoicePreference {
+    const val PARISA = "parisa"
+    const val MANA = "mana"
+    const val ENGLISH_SPAN_ID = 3L
+
+    fun normalize(raw: String?): String = if (raw.equals(MANA, ignoreCase = true)) MANA else PARISA
+
+    fun onnxId(raw: String?): Long = if (normalize(raw) == MANA) 2L else 0L
+
+    fun label(raw: String?): String = if (normalize(raw) == MANA) "Mana" else "Parisa"
 }
 
 object VoicePreference {
@@ -129,4 +161,6 @@ internal fun Preferences.toSettingsSnapshot() = SettingsSnapshot(
     themeMode = Appearance.theme(this[stringPreferencesKey("theme_mode")]),
     colorMode = Appearance.color(this[stringPreferencesKey("color_mode")]),
     voiceLanguage = VoicePreference.normalize(this[stringPreferencesKey("voice_language")]),
+    persianEngine = PersianEnginePreference.normalize(this[stringPreferencesKey("persian_engine")]),
+    persianVoice = PersianVoicePreference.normalize(this[stringPreferencesKey("persian_voice")]),
 )

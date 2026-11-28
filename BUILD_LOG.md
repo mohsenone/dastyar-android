@@ -17,9 +17,9 @@
 
 ### Known limits
 
-- No on-device embedding index and no bundled GGUF / Gemini Nano. Settings says so.
+- No on-device embedding index and no bundled GGUF / Gemini Nano chat model. Settings says so. From 0.7.0 the APK does bundle tiny-ava for Persian speech only. That is not a chat model.
 - SAF writes materialize a cache copy; all-files or the app private directory are the reliable write paths.
-- Speech depends on the engines installed on the phone.
+- Recognition still depends on the engines installed on the phone. From 0.7.0, Persian replies default to the bundled tiny-ava voice, with system text-to-speech as the fallback and for English.
 - Exact alarms need the system grant on Android 12+. Otherwise the alarm is inexact, and if the OS blocks a background foreground-service start the app posts a notification to open Dastyar.
 - Screenshot, accessibility tap, and SMS confirmation need a physical device. This server has no emulator image.
 
@@ -341,3 +341,51 @@ The widget, the quick-settings tile, share-in, and the default-assistant role we
 The 0.6.0 look, the default-assistant role, the v0.5.0 Connectors crash fixes, and the v0.4.0 permission behavior are unchanged. English is the default. Stored `fa` stays Persian.
 
 Unit tests at `da41686`: 99 debug and 99 release unit tests, 0 failures, 20 suites (including the 0.5.0 crash/migration suites and new nav / pipeline / diagnostics tests). No instrumented tests. The build server has no emulator.
+
+## 2026-11-28 — v0.7.0 (local APK, no GitHub release)
+
+`versionCode` 10, `versionName` 0.7.0. No tag `v0.7.0`, no `git push --tags`, and no GitHub Release. A supervisor will install this APK and listen to tiny-ava on an emulator before any tag. This server has no emulator and did not load an ONNX session on a device. Nothing was sent to Telegram.
+
+Persian voice powered by tiny-ava (Mehdi Allahyari / OncillaAI): https://huggingface.co/mehdi-hf/tiny-ava. License CC BY 4.0: https://creativecommons.org/licenses/by/4.0/. The weights are bundled unmodified. Also attributed in Settings → Open-source licenses, in English and Persian: persian-g2p-tiny (MIT), n4ze3m/tiny-voca architecture (Apache-2.0), Mana-TTS voice data (CC0-1.0), English lexicon and `en_f2` voice data (model card CC BY 4.0, reference frontend Apache-2.0), the ported Kotlin frontend (Apache-2.0, © Mehdi Allahyari / OncillaAI, under `app.dastyar.agent.voice.tinyava` with `third_party/tiny-ava/LICENSE`), and ONNX Runtime 1.20.0 (MIT).
+
+### Why the model is inside the APK
+
+huggingface.co and GitHub are often filtered for people in Iran. This APK is delivered by hand, so a first-launch download would fail exactly where the voice matters. `feature/voice` task `fetchTinyAvaModels` downloads the pinned files into gitignored `build-cache/tts-models/` (not `build/`, so `clean` does not refetch), checks size and SHA-256, and fails the build on a mismatch. It copies them into the generated assets dir `tinyava/`. URLs are pinned to commits, not `main`. Model repo `3640815e1b1b428421b48f4a4b760e678f27dd39`. Space `mehdi-hf/tiny-ava-demo` `32c6b37876370eb3bab73c77fbfb81e54b2c4b48`. The release workflow caches `build-cache/tts-models` with `actions/cache` before assemble. The ONNX files are not in git. `androidResources.noCompress` includes `onnx`. On first use the app copies each asset to `filesDir/tiny-ava/ee49d4f51882/` and checks SHA-256 once. A bad copy falls back to system TTS and shows the reason in diagnostics.
+
+### Model files
+
+| File | Bytes | SHA-256 |
+|---|---:|---|
+| `tiny-ava-v2.onnx` | 36,034,045 | `ee49d4f51882cd7acbcd28ce7ace570e47897018d03db410b6b883bcc818bed2` |
+| `tiny-ava-v2.json` | 1,146 | `a7dbdd2752ca4052431d2bd4bfb710f0decc8095b435c78893f8a0f64e70ea8c` |
+| `g2p_encoder.onnx` | 3,459,754 | `aa22db88525e657f1c1d44ba55ebb1e7e08d8693dcc6a5a22a5c053b518a600f` |
+| `g2p_decoder.onnx` | 5,305,604 | `8d6635098a78d9c3c6af4fb0d01f7b6a5f3d4396fc10b0e61959b384c237a4bc` |
+| `lexicon_en.tsv` | 3,454,357 | `3fc930345c6b3cabc533981c4b212fa309eec83913fcdbd42919338270d64b06` |
+
+The same five hashes were read back out of the signed APK. `lexicon_en.tsv` has no license header in the file. The screen records both the model-card CC BY 4.0 note for the English voice data and the reference frontend’s Apache-2.0 note for the lexicon.
+
+v2 is the model card’s recommended model (ژ fix, 84 symbols, voices `parisa`, `voa_man`, `mana`, `en_f2`). The v1 Parisa table is not used. Settings offers Parisa (id 0, default) and Mana (id 2). Id 1 (`voa_man`) is not a setting. A stored `voa_man` or `"1"` stays Parisa. Latin spans inside a Persian reply use `EnglishPhonemizer` and voice id 3 (`en_f2`), matching the current reference Kotlin (`synthEnglishSpan` uses `3L`). The task text said those spans may use voice 0. This build follows the maintained frontend instead, and says so. If the lexicon cannot be read, Latin spans are skipped and the Persian spans still play. `SonicTimeStretch` was not ported. Speed is 1.0, clamped to 0.75–1.3. Pitch shift is 0. Pitch range is 1.05. Peak is scaled to at most 0.99. Audio is 24 kHz mono.
+
+### Routing and fallback
+
+`SpeakRouting` decides before playback. Empty text is not spoken. If the stored engine is not tiny-ava, the reply uses system TTS. Any Arabic-script letter (Persian, or mixed with Latin) uses tiny-ava. Only-Latin text uses system TTS even when the voice language is `fa-IR`. Text with no letters uses tiny-ava when the voice language or the app language starts with `fa`, otherwise system TTS. Markdown fences, links, URLs, inline code markers, headings, emphasis, secrets, and emoji are stripped first.
+
+If tiny-ava fails (checksum, missing asset, unsupported ABI, OOM, ORT), that reply is spoken with system TTS. Log tag `DastyarTinyAva` at INFO: `load ok ms=…`, `synth chars=… samples=… audio_ms=… synth_ms=… rtf=…`, `play start`, `play done`. `fallback reason=…` is logged from `VoiceController` only. The reply text is not logged. The notice reuses the 0.6.1 transient banner and is cleared on its own timer. It does not restart listening by itself. Hands-free calls `listenNow` after playback completes, including after a successful system fallback. Stop, leaving voice, starting to listen, or a new turn stops playback immediately. Synthesis runs off the main thread, sentence by sentence. Only the Preview button writes `getExternalFilesDir(null)/tts/preview-tiny-ava.wav` (24 kHz mono PCM16), which is `adb pull /sdcard/Android/data/app.dastyar.agent/files/tts/preview-tiny-ava.wav`. Chat replies do not write that file. If external storage is null, the same relative path is under `filesDir`.
+
+### Tests
+
+`testDebugUnitTest` and `testReleaseUnitTest` both finished with 112 tests, 0 failures, 0 errors, 0 skipped (224 executions). Release unit tests finished in the run whose daemon later died during R8. The successful assemble did not re-run them. The result XML is still on disk. New or expanded: `PersianFrontendTest` 5, `TinyAvaSymbolsTest` 1, `SpeakRoutingTest` 2, `WavPcmTest` 2, `TinyAvaChecksumTest` 1, `AppLanguageTest.newAndUpgradedInstallsDefaultToTinyAvaParisa`, `VoicePolicyTest.spokenReplyStripsMarkdownUrlsCodeAndEmoji`. Existing 0.5.0 and 0.6.1 suites stayed green, including migrations, confirmation, and the secret-stripping voice test. No instrumented tests. JVM ONNX inference was skipped. Disk and RAM were too tight for a second ONNX Runtime, and the device session is the supervisor’s check.
+
+R8 keep rules are `-keep class ai.onnxruntime.** { *; }` in `app/proguard-rules.pro` and `feature/voice/consumer-rules.pro`. `mapping.txt` keeps `OrtEnvironment`, `OrtSession`, and `OrtException` under those names. `classes.dex` contains those type descriptors and is 4,428,548 bytes. `Log.i` is still removed by `-assumenosideeffects`. QA lines use `Log.println(INFO, …)` so they survive. This does not prove the JNI session loads on a device. It does prove the classes and `libonnxruntime.so` / `libonnxruntime4j_jni.so` are in the minified APK for `arm64-v8a`, `armeabi-v7a`, and `x86_64`.
+
+### APK
+
+`./gradlew :app:assembleRelease --no-daemon --offline` succeeded in 9m 15s after an earlier full test run whose daemon disappeared during `:app:minifyReleaseWithR8` (no Java exception in the daemon log; memory was about 1.6 GB available and swap was nearly full). The retry had no other Gradle process. `stripReleaseDebugSymbols` logged that it could not strip `libonnxruntime.so` and `libonnxruntime4j_jni.so` and packaged them as they are.
+
+Signed APK: `/tmp/dastyar-0.7.0.apk` (101,839,902 bytes, about 97.1 MiB). SHA-256 `f6d827cc2bb6b5072de740881712ebb7b441a6926ce033ec8b6ef9502391e906`. `apksigner verify` succeeded with APK Signature Scheme v2 (v1, v3, v3.1, v4 false). Certificate DN `CN=Dastyar, OU=Mobile, O=Dastyar, C=IR`. SHA-1 `f2eab974ba099eb25a0b970d156f88aebf5fd950`. SHA-256 `9796073f30fec3e58e3fb9931103815b0205caa4060a4adc53fbc2b9ab19e453`. Same certificate as v0.6.1. `/tmp/dastyar-0.6.1.apk` was left in place.
+
+`aapt dump badging` reports package `app.dastyar.agent`, `versionCode` 10, `versionName` 0.7.0, minSdk 26, targetSdk 35, compileSdk 35. No ABI splits.
+
+The file is larger than the 55–75 MB sketch. Uncompressed stored ONNX is 44,799,403 bytes (`tiny-ava-v2.onnx` 36,034,045 + encoder 3,459,754 + decoder 5,305,604). Uncompressed stored ONNX Runtime, three ABIs, unstripped, is 52,744,496 bytes: arm64-v8a `libonnxruntime.so` 17,571,160 and `libonnxruntime4j_jni.so` 915,968; armeabi-v7a 12,294,888 and 778,216; x86_64 20,290,904 and 893,360. `x86` is not included. The lexicon compresses to 860,282 bytes. Those two stored groups alone are about 97.5 MB. One ABI of stripped ONNX Runtime would land near the original sketch. The three ABIs are required (x86_64 is the QA emulator). NDK `llvm-strip` was not on this machine, so the `.so` files were not shrunk.
+
+The 0.6.1 back navigation, transient voice errors, recognizer pipeline, and diagnostics stay. The 0.6.0 compact bar stays. Room 3 and DataStore stay. `FLAG_SECURE` is still only the key sheet. English remains the default. Stored `fa` stays Persian. The confirmation floor, including spoken requests, is unchanged. Package `app.dastyar.agent`. BYOK for chat. Chat still does not bundle a GGUF or Gemini Nano.

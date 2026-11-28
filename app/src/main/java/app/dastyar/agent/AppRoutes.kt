@@ -30,6 +30,7 @@ object AppRoutes {
         "audit",
         "memories",
         "disclosure",
+        "licenses",
     )
 
     fun base(route: String?): String? = route?.substringBefore('?')?.substringBefore('/')?.takeIf { it.isNotBlank() }

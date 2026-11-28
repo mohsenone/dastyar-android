@@ -74,6 +74,12 @@ jobs:
           printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/signing/dastyar.jks"
           test -s "$RUNNER_TEMP/signing/dastyar.jks"
 
+      - name: Cache tiny-ava models
+        uses: actions/cache@v4
+        with:
+          path: build-cache/tts-models
+          key: tiny-ava-${{ hashFiles('feature/voice/src/main/java/app/dastyar/agent/voice/tinyava/TinyAvaModels.kt') }}
+
       - name: Assemble signed release APK
         env:
           SIGNING_STORE_FILE: ${{ runner.temp }}/signing/dastyar.jks

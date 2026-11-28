@@ -92,18 +92,40 @@ enum class ListenError {
 
 enum class SpeakOutcome { Spoken, MissingVoice, Failed, Empty, Stopped }
 
-/** User-visible reply only. Keys and bearer tokens are not spoken. */
+/** User-visible reply only. Keys, bearer tokens, code blocks, URLs, and emoji are not spoken. */
 object Speakable {
     private val secret = Regex(
         "(?i)(sk-[a-z0-9_\\-]{8,}|api[_-]?key\\s*[:=]\\s*\\S+|bearer\\s+\\S+|ya29\\.[A-Za-z0-9._\\-]+)",
     )
+    private val fence = Regex("```[\\s\\S]*?```")
+    private val link = Regex("\\[([^\\]]+)]\\([^)]*\\)")
+    private val url = Regex("https?://\\S+")
+    private val inlineCode = Regex("`([^`]*)`")
+    private val heading = Regex("(?m)^#{1,6}\\s+")
+    private val emphasis = Regex("\\*\\*([^*]+)\\*\\*|__([^_]+)__|(?<!\\*)\\*([^*]+)\\*(?!\\*)")
 
-    fun reply(text: String): String = text.lineSequence()
-        .map { secret.replace(it, "").trim() }
-        .filter { it.isNotBlank() }
-        .joinToString("\n")
-        .trim()
-        .take(1500)
+    fun reply(text: String): String {
+        val stripped = emphasis.replace(
+            heading.replace(
+                inlineCode.replace(
+                    url.replace(
+                        link.replace(fence.replace(text, "\n"), "$1"),
+                        " ",
+                    ),
+                    "$1",
+                ),
+                "",
+            ),
+        ) { match ->
+            match.groupValues.drop(1).firstOrNull { it.isNotEmpty() }.orEmpty()
+        }
+        val redacted = stripped.lineSequence()
+            .map { secret.replace(it, "").trim() }
+            .filter { it.isNotBlank() }
+            .joinToString("\n")
+            .trim()
+        return app.dastyar.agent.voice.tinyava.LanguageSpanSplitter.stripEmojisAndNoise(redacted).take(1500)
+    }
 }
 
 enum class AssistantTarget { RoleRequest, VoiceInputSettings, ManageDefaultApps }

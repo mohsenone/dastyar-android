@@ -18,6 +18,12 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import app.dastyar.agent.data.PersianEnginePreference
+import app.dastyar.agent.data.PersianVoicePreference
+import app.dastyar.agent.voice.tinyava.SpeakRouting
+import app.dastyar.agent.voice.tinyava.TinyAvaLog
+import app.dastyar.agent.voice.tinyava.TinyAvaTts
+import app.dastyar.agent.voice.tinyava.TinySpeak
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -27,18 +33,33 @@ import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 @Singleton
+data class SpeakReport(
+    val outcome: SpeakOutcome,
+    val fallbackReason: String? = null,
+)
+
 class VoiceController @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val tinyAva: TinyAvaTts,
 ) {
     private val main = Handler(Looper.getMainLooper())
+    private val speakScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var tts: TextToSpeech? = null
     private var ready = false
     private var recognizer: SpeechRecognizer? = null
     private var player: MediaPlayer? = null
+    private var speakJob: Job? = null
     private var speakCallback: ((SpeakOutcome) -> Unit)? = null
+    private var pendingFallback: String? = null
     private var playCallback: ((Boolean) -> Unit)? = null
     private var speakTimeout: Runnable? = null
     private var triedOnDevice = false
@@ -68,51 +89,106 @@ class VoiceController @Inject constructor(
         }
     }
 
-    fun speak(text: String, language: String, onResult: (SpeakOutcome) -> Unit) {
+    fun speak(
+        text: String,
+        language: String,
+        onResult: (SpeakReport) -> Unit,
+        appLanguage: String = language,
+        persianEngine: String = PersianEnginePreference.TINY_AVA,
+        persianVoice: String = PersianVoicePreference.PARISA,
+        preview: Boolean = false,
+        onPhase: (String) -> Unit = {},
+    ) {
         onMain {
             stopListeningOnMain()
+            stopSpeakingOnMain()
             val spoken = Speakable.reply(text)
             if (spoken.isBlank()) {
-                onResult(SpeakOutcome.Empty)
+                onResult(SpeakReport(SpeakOutcome.Empty))
                 return@onMain
             }
             val once = AtomicBoolean(false)
-            fun finish(outcome: SpeakOutcome) {
+            fun finish(report: SpeakReport) {
                 if (!once.compareAndSet(false, true)) return
                 speakTimeout?.let { main.removeCallbacks(it) }
                 speakTimeout = null
                 speakCallback = null
-                onResult(outcome)
+                pendingFallback = null
+                onResult(report)
             }
-            speakCallback = { finish(it) }
-            val timeout = Runnable { finish(SpeakOutcome.Failed) }
+            val route = SpeakRouting.choose(spoken, language, appLanguage, persianEngine)
+            val waitMs = if (route == SpeakRouting.Route.TinyAva) {
+                (spoken.length * 80L + 25_000L).coerceIn(30_000L, 120_000L)
+            } else {
+                (spoken.length * 90L + 2_000L).coerceIn(8_000L, 45_000L)
+            }
+            val timeout = Runnable {
+                speakJob?.cancel()
+                tinyAva.stop()
+                finish(SpeakReport(SpeakOutcome.Failed))
+            }
             speakTimeout = timeout
-            val waitMs = (spoken.length * 90L + 2_000L).coerceIn(8_000L, 45_000L)
             main.postDelayed(timeout, waitMs)
-            val engine = tts
-            if (engine != null && ready) {
-                attachProgress(engine)
-                speakNow(engine, spoken, language, ::finish)
+            if (route == SpeakRouting.Route.TinyAva) {
+                speakCallback = { outcome -> finish(SpeakReport(outcome, pendingFallback)) }
+                speakJob = speakScope.launch {
+                    val played = tinyAva.speak(
+                        text = spoken,
+                        voiceName = persianVoice,
+                        preview = preview,
+                        onPhase = { phase -> onMain { onPhase(phase) } },
+                    )
+                    if (!isActive) return@launch
+                    when (played) {
+                        is TinySpeak.Spoken -> onMain { finish(SpeakReport(SpeakOutcome.Spoken)) }
+                        TinySpeak.Stopped -> onMain { finish(SpeakReport(SpeakOutcome.Stopped)) }
+                        is TinySpeak.Failed -> onMain {
+                            TinyAvaLog.info("fallback reason=${played.reason}")
+                            pendingFallback = played.reason
+                            beginSystemSpeech(spoken, language, ::finish)
+                        }
+                    }
+                }
                 return@onMain
             }
-            val box = arrayOfNulls<TextToSpeech>(1)
-            val created = TextToSpeech(context) { status ->
-                onMain {
-                    val current = box[0] ?: tts
-                    ready = status == TextToSpeech.SUCCESS && current != null
-                    if (current != null) attachProgress(current)
-                    if (!ready || current == null) finish(SpeakOutcome.Failed) else speakNow(current, spoken, language, ::finish)
-                }
-            }
-            box[0] = created
-            tts = created
-            attachProgress(created)
+            speakCallback = { outcome -> finish(SpeakReport(outcome)) }
+            beginSystemSpeech(spoken, language, ::finish)
         }
     }
 
-    suspend fun speakAwait(text: String, language: String): SpeakOutcome = suspendCancellableCoroutine { cont ->
-        speak(text, language) { outcome -> if (cont.isActive) cont.resume(outcome) }
+    suspend fun speakAwait(
+        text: String,
+        language: String,
+        appLanguage: String = language,
+        persianEngine: String = PersianEnginePreference.TINY_AVA,
+        persianVoice: String = PersianVoicePreference.PARISA,
+        preview: Boolean = false,
+        onPhase: (String) -> Unit = {},
+    ): SpeakReport = suspendCancellableCoroutine { cont ->
+        speak(text, language, { report -> if (cont.isActive) cont.resume(report) }, appLanguage, persianEngine, persianVoice, preview, onPhase)
         cont.invokeOnCancellation { stopSpeaking() }
+    }
+
+    private fun beginSystemSpeech(text: String, language: String, finish: (SpeakReport) -> Unit) {
+        fun system(outcome: SpeakOutcome) = finish(SpeakReport(outcome, pendingFallback))
+        val engine = tts
+        if (engine != null && ready) {
+            attachProgress(engine)
+            speakNow(engine, text, language, ::system)
+            return
+        }
+        val box = arrayOfNulls<TextToSpeech>(1)
+        val created = TextToSpeech(context) { status ->
+            onMain {
+                val current = box[0] ?: tts
+                ready = status == TextToSpeech.SUCCESS && current != null
+                if (current != null) attachProgress(current)
+                if (!ready || current == null) system(SpeakOutcome.Failed) else speakNow(current, text, language, ::system)
+            }
+        }
+        box[0] = created
+        tts = created
+        attachProgress(created)
     }
 
     fun stopSpeaking() {
@@ -363,6 +439,9 @@ class VoiceController @Inject constructor(
     private fun stopSpeakingOnMain() {
         speakTimeout?.let { main.removeCallbacks(it) }
         speakTimeout = null
+        speakJob?.cancel()
+        speakJob = null
+        tinyAva.stop()
         runCatching { tts?.stop() }
         val active = player
         player = null
@@ -372,6 +451,7 @@ class VoiceController @Inject constructor(
         }
         val speak = speakCallback
         speakCallback = null
+        pendingFallback = null
         speak?.invoke(SpeakOutcome.Stopped)
         val play = playCallback
         playCallback = null

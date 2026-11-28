@@ -26,7 +26,7 @@ class AppRoutesTest {
     fun knownSecondaryScreensStayReachable() {
         assertEquals("permissions?onboarding=0", AppRoutes.restoreOrHome("permissions"))
         assertEquals("permissions?onboarding=0", AppRoutes.restoreOrHome("permissions?onboarding=1"))
-        listOf("privacy", "audit", "memories", "disclosure", "onboarding", "settings").forEach { route ->
+        listOf("privacy", "audit", "memories", "disclosure", "onboarding", "settings", "licenses").forEach { route ->
             assertEquals(route, AppRoutes.restoreOrHome(route))
         }
     }
@@ -46,6 +46,7 @@ class AppRoutesTest {
             "audit",
             "memories",
             "disclosure",
+            "licenses",
         ).forEach { route ->
             assertTrue(route, AppRoutes.showsUp(route))
         }

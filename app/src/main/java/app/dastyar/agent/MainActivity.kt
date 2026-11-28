@@ -96,6 +96,7 @@ import app.dastyar.agent.loop.ConfirmationBus
 import app.dastyar.agent.providers.ProvidersScreen
 import app.dastyar.agent.settings.AuditScreen
 import app.dastyar.agent.settings.DisclosureScreen
+import app.dastyar.agent.settings.LicensesScreen
 import app.dastyar.agent.settings.MemoriesScreen
 import app.dastyar.agent.connectors.ShizukuBridge
 import app.dastyar.agent.settings.OnboardingScreen
@@ -319,21 +320,24 @@ class MainActivity : AppCompatActivity() {
                 }
                 LaunchedEffect(epoch, persianUi) {
                     voiceDiagTitle = VoiceDiagnosticsCopy.title(persianUi)
-                    val micPerm = Manifest.permission.RECORD_AUDIO
-                    val granted = ContextCompat.checkSelfPermission(this@MainActivity, micPerm) ==
-                        PackageManager.PERMISSION_GRANTED
-                    val rationale = ActivityCompat.shouldShowRequestPermissionRationale(this@MainActivity, micPerm)
-                    val askedBefore = rationale || PermissionMemory.isPermanent(micPerm)
-                    val mic = MicAccessRules.classify(granted, rationale, askedBefore)
-                    val base = voiceDiag.base(mic)
-                    voiceDiagLines = VoiceDiagnosticsCopy.lines(base, persianUi)
-                    val cancel = voiceDiag.enrichVoices(base) { ready ->
-                        voiceDiagLines = VoiceDiagnosticsCopy.lines(ready, persianUi)
-                    }
+                    var cancelVoices: (() -> Unit)? = null
                     try {
-                        awaitCancellation()
+                        settingsStore.data.collect { snap ->
+                            cancelVoices?.invoke()
+                            val micPerm = Manifest.permission.RECORD_AUDIO
+                            val granted = ContextCompat.checkSelfPermission(this@MainActivity, micPerm) ==
+                                PackageManager.PERMISSION_GRANTED
+                            val rationale = ActivityCompat.shouldShowRequestPermissionRationale(this@MainActivity, micPerm)
+                            val askedBefore = rationale || PermissionMemory.isPermanent(micPerm)
+                            val mic = MicAccessRules.classify(granted, rationale, askedBefore)
+                            val base = voiceDiag.base(mic, snap.persianEngine, snap.persianVoice)
+                            voiceDiagLines = VoiceDiagnosticsCopy.lines(base, persianUi)
+                            cancelVoices = voiceDiag.enrichVoices(base) { ready ->
+                                voiceDiagLines = VoiceDiagnosticsCopy.lines(ready, persianUi)
+                            }
+                        }
                     } finally {
-                        cancel()
+                        cancelVoices?.invoke()
                     }
                 }
 
@@ -678,6 +682,7 @@ class MainActivity : AppCompatActivity() {
                                 onDisclosure = { nav.navigate("disclosure") },
                                 onPermissions = { nav.navigate("permissions?onboarding=0") },
                                 onPrivacy = { nav.navigate("privacy") },
+                                onLicenses = { nav.navigate("licenses") },
                                 onConnectors = { nav.navigate("connectors") },
                                 onPickFolder = {
                                     scope.launch { ui.pickDirectory() }
@@ -850,6 +855,9 @@ class MainActivity : AppCompatActivity() {
                                 safGranted = !settings.safTreeUri.isNullOrBlank(),
                                 onBack = up,
                             )
+                        }
+                        composable("licenses") {
+                            LicensesScreen(lang = lang, onBack = up)
                         }
                         composable("audit") {
                             AuditScreen(

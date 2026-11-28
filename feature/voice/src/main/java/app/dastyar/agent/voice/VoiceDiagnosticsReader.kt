@@ -5,6 +5,8 @@ import android.content.Intent
 import android.os.Build
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
+import app.dastyar.agent.data.PersianEnginePreference
+import app.dastyar.agent.voice.tinyava.TinyAvaTts
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -13,9 +15,16 @@ import javax.inject.Singleton
 class VoiceDiagnosticsReader @Inject constructor(
     @ApplicationContext private val context: Context,
     private val voice: VoiceController,
+    private val tinyAva: TinyAvaTts,
 ) {
-    fun base(mic: MicAccess, sdk: Int = Build.VERSION.SDK_INT): VoiceDiagnostics {
+    fun base(
+        mic: MicAccess,
+        persianEngine: String = PersianEnginePreference.TINY_AVA,
+        persianVoice: String = app.dastyar.agent.data.PersianVoicePreference.PARISA,
+        sdk: Int = Build.VERSION.SDK_INT,
+    ): VoiceDiagnostics {
         val onDevice = OnDeviceRules.status(sdk, voice.onDeviceAvailable())
+        val tiny = tinyAva.status(persianVoice)
         return VoiceDiagnostics(
             systemRecognizer = voice.onlineComponent() != null,
             onDevice = onDevice,
@@ -23,6 +32,11 @@ class VoiceDiagnosticsReader @Inject constructor(
             faVoice = null,
             enVoice = null,
             mic = mic,
+            persianEngine = PersianEnginePreference.normalize(persianEngine),
+            tinyModel = tiny.modelLine(),
+            tinyVersion = tiny.versionLine(),
+            tinySynth = tiny.synthLine(),
+            ortVersion = tiny.ortVersion,
         )
     }
 

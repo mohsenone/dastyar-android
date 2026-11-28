@@ -78,4 +78,19 @@ class VoicePolicyTest {
         assertTrue(Speakable.reply("x".repeat(2000)).length <= 1500)
         assertEquals("", Speakable.reply("   "))
     }
+
+    @Test
+    fun spokenReplyStripsMarkdownUrlsCodeAndEmoji() {
+        val spoken = Speakable.reply(
+            "See [docs](https://example.com/secret) and `code` then **bold**.\n```\nhidden\n```\n😀 سلام",
+        )
+        assertFalse(spoken.contains("http"))
+        assertFalse(spoken.contains("hidden"))
+        assertFalse(spoken.contains("example.com"))
+        assertFalse(spoken.contains("😀"))
+        assertTrue(spoken.contains("docs"))
+        assertTrue(spoken.contains("code"))
+        assertTrue(spoken.contains("bold"))
+        assertTrue(spoken.contains("سلام"))
+    }
 }

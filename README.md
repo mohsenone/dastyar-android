@@ -1,6 +1,6 @@
 # Dastyar (دستیار)
 
-On-device AI agent for Android. The app does not ship a central model. You paste your own API key. Keys stay in the Android Keystore and an encrypted file that is excluded from backup. Dastyar does not bill usage.
+On-device AI agent for Android. Chat does not ship a central model. You paste your own API key. Keys stay in the Android Keystore and an encrypted file that is excluded from backup. Dastyar does not bill usage. Spoken Persian replies use tiny-ava, a small offline voice bundled in the APK. English replies use the phone’s text-to-speech.
 
 Persian guide: [README.fa.md](README.fa.md).
 
@@ -22,6 +22,12 @@ On Android 13 and later, a sideloaded APK cannot turn on Accessibility, notifica
 6. On Android 15 the ⋮ item can stay hidden until you try the blocked switch once more.
 
 Mail can still open in the Gmail app or another email app. WhatsApp opens through `wa.me`. Sending still asks you first. Version 0.2.0 also has an optional Google sign-in under Connectors; see below. It is not a fake login, and some scopes need Google’s own verification.
+
+## 0.7.0
+
+`versionCode` 10. There is no `v0.7.0` tag yet. Persian voice powered by tiny-ava (Mehdi Allahyari / OncillaAI), https://huggingface.co/mehdi-hf/tiny-ava, license [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The weights are unmodified.
+
+Spoken Persian uses tiny-ava v2 inside the app (Parisa by default, or Mana). It is fetched when the APK is built and checked by size and SHA-256. The app does not download it on first launch, because that host is often unreachable on the networks where this voice is needed, and this APK is delivered by hand. An English reply still uses Android text-to-speech. If tiny-ava cannot load or synthesize, that one reply uses the system voice and a short notice says so. Hands-free listens again after the audio finishes. Settings → Voice chooses the engine and the voice, and Preview speaks a fixed Persian sentence. Open-source licenses lists the model, the grapheme-to-phoneme model, tiny-voca, Mana-TTS, the ported frontend, and ONNX Runtime. The universal APK is 101,839,902 bytes because the ONNX files and three ONNX Runtime ABIs are stored uncompressed. Details and checksums are in [BUILD_LOG.md](BUILD_LOG.md).
 
 ## 0.6.1
 
@@ -89,9 +95,9 @@ The audit log in Settings can be filtered, exported, and deleted. It stores a sh
 
 ## Voice, memory, offline models
 
-Speech recognition and text-to-speech use the engines installed on the phone. Settings chooses Auto, Persian, or English, and a Voice diagnostics row shows whether a recognizer, a Persian voice, an English voice, and the microphone are available. One tap of the mic fills the composer. Hands-free speaks the visible reply and keeps listening until you stop. A voice error leaves after a few seconds. If Persian speech data is missing, the reply stays as text and a button opens the system install-speech screen. English is not used as a silent stand-in for a missing Persian voice. If the phone has no usable recognizer, a saved Groq key (`whisper-large-v3-turbo`) or an official OpenAI key can transcribe a short clip. A custom OpenAI-compatible base is tried only until it fails. The stage says whether it is listening with this phone or transcribing with your key. Gemini and OpenRouter are not assumed to transcribe, and Groq is not used to speak the reply.
+Speech recognition uses the engines installed on the phone. Spoken Persian replies use tiny-ava offline when Settings → Voice leaves the Persian engine on tiny-ava (the default). English replies, and Persian replies when you pick System TTS, use the phone’s text-to-speech. Settings chooses Auto, Persian, or English, and a Voice diagnostics row shows the recognizer, the Persian engine, whether tiny-ava is bundled, verified, and loaded, the system Persian and English voices, and the microphone. One tap of the mic fills the composer. Hands-free speaks the visible reply and keeps listening until you stop. A voice error leaves after a few seconds. If Persian speech data is missing, the reply stays as text and a button opens the system install-speech screen. English is not used as a silent stand-in for a missing Persian voice. If the phone has no usable recognizer, a saved Groq key (`whisper-large-v3-turbo`) or an official OpenAI key can transcribe a short clip. A custom OpenAI-compatible base is tried only until it fails. The stage says whether it is listening with this phone or transcribing with your key. Gemini and OpenRouter are not assumed to transcribe, and Groq is not used to speak the reply.
 
-Conversations can be pinned, renamed, and searched. The chat bar opens the saved providers and that provider’s model list. Free models are first. Refresh asks the provider’s live catalog and keeps the last list if the network fails. Anthropic uses its models endpoint when the key can call it, and an offline list when it cannot. GitHub Models stays discontinued and is not fetched. Choosing a model applies to this chat. Save as app default does not rewrite chats that already stored their own model. Replies render headings, lists, links, inline code, and fenced code blocks with a language label. Tool calls sit in a card. A typing indicator shows while a reply is still empty. Saved facts are a list the model can read and write. This version does not bundle an embedding model or Gemini Nano / a GGUF file. Settings explains that, and you can still save facts by hand.
+Conversations can be pinned, renamed, and searched. The chat bar opens the saved providers and that provider’s model list. Free models are first. Refresh asks the provider’s live catalog and keeps the last list if the network fails. Anthropic uses its models endpoint when the key can call it, and an offline list when it cannot. GitHub Models stays discontinued and is not fetched. Choosing a model applies to this chat. Save as app default does not rewrite chats that already stored their own model. Replies render headings, lists, links, inline code, and fenced code blocks with a language label. Tool calls sit in a card. A typing indicator shows while a reply is still empty. Saved facts are a list the model can read and write. This version does not bundle an embedding model, Gemini Nano, or a GGUF chat model. Settings explains that, and you can still save facts by hand. The bundled file is only the Persian voice.
 
 ## Connectors (0.2.0)
 

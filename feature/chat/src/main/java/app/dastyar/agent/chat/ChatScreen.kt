@@ -288,6 +288,7 @@ fun ChatScreen(
                 persianVoice = persianVoice,
                 persianUi = persianUi,
                 pathLabel = ListenPathCopy.line(state.listenPath, state.pathProvider, persianUi),
+                notice = state.voiceBanner,
                 onStop = vm::stopVoice,
                 onClose = {
                     if (state.voicePhase == VoicePhase.Error) vm.dismissVoiceError() else vm.stopVoice()

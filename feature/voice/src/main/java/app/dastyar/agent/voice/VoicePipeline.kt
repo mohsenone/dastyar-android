@@ -73,6 +73,15 @@ object SpeechErrors {
         "No matching voice is installed. The reply stays on screen."
     }
 
+    fun tinyAvaFallback(persian: Boolean, reason: String): String {
+        val why = reason.trim().take(80)
+        return if (persian) {
+            "صدای آفلاین فارسی کار نکرد ($why). برای این پاسخ از صدای سیستم استفاده شد."
+        } else {
+            "Offline Persian voice failed ($why). This reply used the system voice."
+        }
+    }
+
     private fun en(error: ListenError): String = when (error) {
         ListenError.NoRecognizer ->
             "This phone has no speech recognizer Dastyar can use. Install Google speech services, or add a Groq or OpenAI key so a short recording can be transcribed."
@@ -216,6 +225,11 @@ data class VoiceDiagnostics(
     val faVoice: Boolean?,
     val enVoice: Boolean?,
     val mic: MicAccess,
+    val persianEngine: String = "tinyava",
+    val tinyModel: String = "bundled … / verified … / loaded …",
+    val tinyVersion: String = "v2, Parisa",
+    val tinySynth: String = "—",
+    val ortVersion: String = "1.20.0",
 )
 
 object VoiceDiagnosticsCopy {
@@ -245,6 +259,18 @@ object VoiceDiagnosticsCopy {
         Row(if (persian) "صدای فارسی" else "Persian voice", voice(d.faVoice, persian)),
         Row(if (persian) "صدای انگلیسی" else "English voice", voice(d.enVoice, persian)),
         Row(if (persian) "میکروفون" else "Microphone", mic(d.mic, persian)),
+        Row(
+            if (persian) "موتور فارسی" else "Persian engine",
+            if (d.persianEngine == "system") {
+                if (persian) "سیستم" else "system"
+            } else {
+                "tiny-ava"
+            },
+        ),
+        Row(if (persian) "مدل tiny-ava" else "tiny-ava model", d.tinyModel),
+        Row(if (persian) "نسخهٔ مدل" else "Model version", d.tinyVersion),
+        Row(if (persian) "آخرین ساخت" else "Last synthesis", d.tinySynth),
+        Row(if (persian) "نسخهٔ ORT" else "ORT version", d.ortVersion),
     )
 
     fun lines(d: VoiceDiagnostics, persian: Boolean): List<String> =
@@ -379,6 +405,10 @@ object VoiceSnapRules {
         error = null,
         hint = VoiceHint.None,
     )
+
+    fun showNotice(s: VoiceSnap, message: String): VoiceSnap = s.copy(banner = message)
+
+    fun clearNotice(s: VoiceSnap): VoiceSnap = s.copy(banner = null)
 }
 
 data class TranscriptionCandidate(

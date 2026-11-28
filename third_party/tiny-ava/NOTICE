@@ -1,0 +1,23 @@
+tiny-ava frontend (Apache-2.0)
+Copyright 2025 Mehdi Allahyari / OncillaAI
+
+Ported from https://github.com/mallahyari/tiny-ava
+  android-app/app/src/main/java/com/oncillaai/tinyava/engine/PersianTextNormalizer.kt
+  android-app/app/src/main/java/com/oncillaai/tinyava/engine/PersianPhonemeMapper.kt
+  android-app/app/src/main/java/com/oncillaai/tinyava/engine/LanguageSpanSplitter.kt
+  android-app/app/src/main/java/com/oncillaai/tinyava/engine/EnglishPhonemizer.kt
+
+The port lives in app.dastyar.agent.voice.tinyava and keeps the Apache-2.0 header.
+Sonic time-stretch and the keyboard-name table were not ported.
+The full license text is third_party/tiny-ava/LICENSE.
+
+Model weights (not in git): tiny-ava v2 by Mehdi Allahyari / OncillaAI, CC BY 4.0.
+https://huggingface.co/mehdi-hf/tiny-ava
+The weights are bundled unmodified.
+
+Architecture: n4ze3m/tiny-voca, Apache-2.0.
+Mana voice data: MahtaFetrat/Mana-TTS, CC0-1.0.
+English voice data (en_f2): n4ze3m/tiny-voca, CC BY 4.0.
+The reference frontend calls lexicon_en.tsv an Apache-2.0 lexicon from the same project.
+G2P: mehdi-hf/persian-g2p-tiny, MIT.
+ONNX Runtime: com.microsoft.onnxruntime:onnxruntime-android:1.20.0, MIT.

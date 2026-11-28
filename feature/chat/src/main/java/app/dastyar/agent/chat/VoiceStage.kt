@@ -54,6 +54,7 @@ fun VoiceStage(
     persianVoice: Boolean,
     persianUi: Boolean,
     pathLabel: String = "",
+    notice: String? = null,
     onStop: () -> Unit,
     onClose: () -> Unit,
     onHint: () -> Unit,
@@ -92,6 +93,14 @@ fun VoiceStage(
                     Text(
                         phaseTitle(current),
                         style = MaterialTheme.typography.headlineSmall,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                if (!notice.isNullOrBlank() && phase != VoicePhase.Error) {
+                    Text(
+                        notice,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                     )
                 }

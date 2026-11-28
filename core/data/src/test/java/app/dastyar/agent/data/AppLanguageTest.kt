@@ -62,4 +62,35 @@ class AppLanguageTest {
         assertEquals(Appearance.DYNAMIC, systemDark.colorMode)
         assertEquals(true, systemDark.onboardingDone)
     }
+
+    @Test
+    fun newAndUpgradedInstallsDefaultToTinyAvaParisa() {
+        val fresh = emptyPreferences().toSettingsSnapshot()
+        assertEquals(PersianEnginePreference.TINY_AVA, fresh.persianEngine)
+        assertEquals(PersianVoicePreference.PARISA, fresh.persianVoice)
+
+        val upgraded = mutablePreferencesOf(
+            booleanPreferencesKey("onboarding_done") to true,
+            stringPreferencesKey("language") to "fa",
+        ).toSettingsSnapshot()
+        assertEquals(AppLanguage.PERSIAN, upgraded.language)
+        assertEquals(true, upgraded.onboardingDone)
+        assertEquals(PersianEnginePreference.TINY_AVA, upgraded.persianEngine)
+        assertEquals(PersianVoicePreference.PARISA, upgraded.persianVoice)
+
+        val stored = mutablePreferencesOf(
+            stringPreferencesKey("persian_engine") to "system",
+            stringPreferencesKey("persian_voice") to "mana",
+        ).toSettingsSnapshot()
+        assertEquals(PersianEnginePreference.SYSTEM, stored.persianEngine)
+        assertEquals(PersianVoicePreference.MANA, stored.persianVoice)
+        assertEquals(PersianVoicePreference.PARISA, PersianVoicePreference.normalize("voa_man"))
+        assertEquals(PersianVoicePreference.PARISA, PersianVoicePreference.normalize("1"))
+        assertEquals(0L, PersianVoicePreference.onnxId("voa_man"))
+        assertEquals(0L, PersianVoicePreference.onnxId("1"))
+        assertEquals(2L, PersianVoicePreference.onnxId("Mana"))
+        assertEquals(3L, PersianVoicePreference.ENGLISH_SPAN_ID)
+        assertEquals(PersianEnginePreference.TINY_AVA, PersianEnginePreference.normalize(null))
+        assertEquals(PersianEnginePreference.SYSTEM, PersianEnginePreference.normalize("System"))
+    }
 }

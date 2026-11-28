@@ -71,6 +71,8 @@ data class ChatUi(
     val composer: String = "",
     val listening: Boolean = false,
     val voiceLang: String = VoiceLang.AUTO,
+    val persianEngine: String = app.dastyar.agent.data.PersianEnginePreference.TINY_AVA,
+    val persianVoice: String = app.dastyar.agent.data.PersianVoicePreference.PARISA,
     val voicePhase: VoicePhase = VoicePhase.Idle,
     val handsFree: Boolean = false,
     val voiceLive: String = "",
@@ -127,6 +129,8 @@ class ChatViewModel @Inject constructor(
                     it.copy(
                         lang = AppLanguage.uiLang(snap.language, deviceLanguageTag()),
                         voiceLang = VoiceLang.normalize(snap.voiceLanguage),
+                        persianEngine = snap.persianEngine,
+                        persianVoice = snap.persianVoice,
                     )
                 }
                 val savedId = snap.activeConversationId
@@ -371,7 +375,6 @@ class ChatViewModel @Inject constructor(
                 listening = true,
                 voicePhase = VoicePhase.Listening,
                 listenError = null,
-                voiceBanner = null,
                 voiceHint = VoiceHint.None,
                 listenPath = if (voice.onlineComponent() != null) ListenPath.Phone else ListenPath.OnDevice,
                 pathProvider = "",
@@ -517,7 +520,14 @@ class ChatViewModel @Inject constructor(
         if (clean.isBlank()) return SpeakOutcome.Empty
         _state.update { it.copy(voicePhase = VoicePhase.Speaking, voiceHint = VoiceHint.None) }
         val lang = VoiceLang.resolved(_state.value.voiceLang, _state.value.lang)
-        val onDevice = voice.speakAwait(clean, lang)
+        val report = voice.speakAwait(
+            text = clean,
+            language = lang,
+            appLanguage = _state.value.lang,
+            persianEngine = _state.value.persianEngine,
+            persianVoice = _state.value.persianVoice,
+        )
+        val onDevice = report.outcome
         var outcome = onDevice
         if (outcome == SpeakOutcome.Stopped) return outcome
         if (outcome != SpeakOutcome.Spoken) {
@@ -548,6 +558,13 @@ class ChatViewModel @Inject constructor(
         if (outcome == SpeakOutcome.Stopped) return outcome
         if (outcome == SpeakOutcome.Spoken) {
             _state.update { it.applyVoice(VoiceSnapRules.onSpoken(it.voiceSnap())) }
+            val notice = report.fallbackReason?.let { reason ->
+                SpeechErrors.tinyAvaFallback(_state.value.lang.startsWith("fa"), reason)
+            }
+            if (notice != null) {
+                _state.update { it.applyVoice(VoiceSnapRules.showNotice(it.voiceSnap(), notice)) }
+                scheduleNoticeDismiss(notice)
+            }
             if (continueLoop && _state.value.handsFree && voiceUiActive && !_state.value.running) {
                 listenNow()
             } else if (_state.value.voicePhase == VoicePhase.Speaking) {
@@ -577,6 +594,23 @@ class ChatViewModel @Inject constructor(
         dismissJob = viewModelScope.launch {
             delay(SpeechErrors.DISMISS_AFTER_MS)
             if (gen == voiceGen) dismissVoiceError()
+        }
+    }
+
+    /** Clears a fallback notice only. It does not restart listening or leave a stuck error. */
+    private fun scheduleNoticeDismiss(notice: String) {
+        dismissJob?.cancel()
+        val gen = voiceGen
+        dismissJob = viewModelScope.launch {
+            delay(SpeechErrors.DISMISS_AFTER_MS)
+            if (gen != voiceGen) return@launch
+            _state.update { current ->
+                if (current.voiceBanner == notice) {
+                    current.applyVoice(VoiceSnapRules.clearNotice(current.voiceSnap()))
+                } else {
+                    current
+                }
+            }
         }
     }
 

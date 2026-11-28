@@ -53,6 +53,7 @@ dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:security"))
     implementation(project(":feature:tools"))
+    implementation(project(":feature:voice"))
     implementation(project(":feature:agent"))
     implementation(libs.hilt.navigation.compose)
 }

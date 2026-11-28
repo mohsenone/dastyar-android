@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.7.0 — 2026-11-28
+
+`versionCode` 10, `versionName` 0.7.0. No tag `v0.7.0` and no GitHub Release. Local APK: `/tmp/dastyar-0.7.0.apk` (101,839,902 bytes, SHA-256 `f6d827cc2bb6b5072de740881712ebb7b441a6926ce033ec8b6ef9502391e906`). A supervisor will check spoken audio on an emulator before any tag. This server did not run tiny-ava on a device. See BUILD_LOG.md.
+
+Persian voice powered by tiny-ava (Mehdi Allahyari / OncillaAI): https://huggingface.co/mehdi-hf/tiny-ava. License CC BY 4.0: https://creativecommons.org/licenses/by/4.0/. The weights are bundled unmodified.
+
+English
+
+- Spoken Persian replies use tiny-ava v2 offline. The model is inside the APK. It is not downloaded on first use, because huggingface.co is often filtered where this voice matters, and the APK is handed over directly. English replies still use Android `TextToSpeech`.
+- Settings → Voice has “Persian voice engine”: tiny-ava (offline, default) or System TTS. The default is tiny-ava on a new install and on an upgrade that never stored a choice. “Persian voice” is Parisa (default, id 0) or Mana (id 2, the studio voice). Voice id 1 is not offered. Preview / «پیش‌نمایش» speaks «سلام، من دستیار هستم. این صدای آفلاین فارسی است.» and shows loading, speaking, done in X ms, or an error. That line does not stick. An English preview uses system TTS.
+- A reply with any Arabic-script letter goes to tiny-ava when that engine is selected, including mixed Persian and English. A reply that is only Latin stays on system TTS. A reply with no letters uses tiny-ava when the voice language or the app language is Persian. If tiny-ava fails to load or synthesize, that reply falls back to system TTS, a short notice says so, and hands-free listens again after playback, the same way it does after `TextToSpeech` `onDone`.
+- Latin words inside a Persian reply use the bundled English lexicon and tiny-ava voice id 3 (`en_f2`), which is what the current reference frontend does. They do not use Parisa (id 0). If the lexicon is missing, those spans are skipped and the Persian spans still play.
+- Markdown, code fences, URLs, and emoji are stripped before speech. Voice diagnostics add the Persian engine, whether the model is bundled, verified, and loaded, model v2 and the voice name, the last synthesis (characters, audio seconds, synth ms, real-time factor), and ONNX Runtime 1.20.0. Settings has Open-source licenses with the attribution in English and Persian.
+- The release APK is one universal file for `arm64-v8a`, `armeabi-v7a`, and `x86_64`. It is about 97 MB, above the 55–75 MB sketch, because the ONNX files are stored uncompressed and three unstripped ONNX Runtime libraries are stored uncompressed. The chat model is still the key you paste. There is no bundled GGUF or Gemini Nano.
+
+فارسی
+
+- پاسخ‌های گفتاری فارسی با tiny-ava نسخهٔ ۲ و بدون اینترنت خوانده می‌شوند. مدل داخل APK است و در اولین استفاده دانلود نمی‌شود، چون huggingface.co اغلب فیلتر است و فایل برنامه دستی می‌رسد. پاسخ انگلیسی هنوز با گفتار سیستم خوانده می‌شود.
+- در تنظیمات → صدا، «موتور صدای فارسی» برابر است با tiny-ava (آفلاین، پیش‌فرض) یا گفتار سیستم. نصب تازه و به‌روزرسانی که انتخابی ذخیره نکرده هر دو tiny-ava هستند. «صدای فارسی» پریسا (پیش‌فرض، شناسهٔ ۰) یا مانا (شناسهٔ ۲) است. شناسهٔ ۱ در تنظیمات نیست. «پیش‌نمایش» جملهٔ «سلام، من دستیار هستم. این صدای آفلاین فارسی است.» را می‌خواند و حالت بارگذاری، گفتن، پایان در چند میلی‌ثانیه، یا خطا را نشان می‌دهد و همان حالت نمی‌ماند. پیش‌نمایش انگلیسی با گفتار سیستم است.
+- متنی که حرف فارسی دارد، اگر موتور tiny-ava باشد، با همین موتور خوانده می‌شود، حتی اگر واژهٔ لاتین هم داشته باشد. متن فقط لاتین با گفتار سیستم است. متن بدون حرف، اگر زبان صدا یا زبان برنامه فارسی باشد، با tiny-ava است. اگر بارگذاری یا ساخت صدا شکست بخورد، همان پاسخ با گفتار سیستم خوانده می‌شود، یک پیام کوتاه می‌آید، و حالت آزاد بعد از تمام شدن پخش دوباره گوش می‌دهد.
+- واژه‌های لاتین داخل پاسخ فارسی با واژه‌نامهٔ انگلیسی و صدای شمارهٔ ۳ (`en_f2`) خوانده می‌شوند، همان‌طور که کد مرجع فعلی می‌کند، نه با پریسا. اگر واژه‌نامه نباشد آن تکه‌ها رد می‌شوند و فارسی پخش می‌شود.
+- مارک‌داون، قطعهٔ کد، نشانی، و شکلک پیش از خواندن حذف می‌شوند. عیب‌یابی صدا موتور فارسی، وضعیت مدل، نسخهٔ v2 و نام صدا، آخرین ساخت، و ONNX Runtime ۱.۲۰.۰ را نشان می‌دهد. تنظیمات صفحهٔ مجوزهای متن‌باز دارد و جملهٔ نسبت هم انگلیسی است هم فارسی.
+- APK واحد برای `arm64-v8a` و `armeabi-v7a` و `x86_64` حدود ۹۷ مگابایت است، بزرگ‌تر از برآورد ۵۵ تا ۷۵، چون فایل‌های ONNX و سه کتابخانهٔ نبریده‌شدهٔ ONNX Runtime بدون فشرده‌سازی داخل بسته‌اند. مدل گفتگو همچنان کلید خود شماست. GGUF یا Gemini Nano همراه نیست.
+
 ## 0.6.1 — 2026-11-28
 
 `versionCode` 9, `versionName` 0.6.1. Tagged `v0.6.1` on `da41686`. Release: https://github.com/mohsenone/dastyar-android/releases/tag/v0.6.1. APK: https://github.com/mohsenone/dastyar-android/releases/download/v0.6.1/app-release.apk (3,326,127 bytes). A supervisor installed the local APK on an API 35 emulator; the build server did not. SpeechRecognizer and TextToSpeech were not run here, and a live talk-and-hear loop was not exercised. See BUILD_LOG.md.

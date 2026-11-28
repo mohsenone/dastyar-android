@@ -22,6 +22,8 @@
 -keep class app.dastyar.agent.SmsTriggerReceiver { *; }
 -keep class app.dastyar.agent.DastyarWidget { *; }
 -keep class app.dastyar.agent.DastyarTileService { *; }
+-keep class ai.onnxruntime.** { *; }
+-dontwarn ai.onnxruntime.**
 -keep class net.openid.appauth.** { *; }
 -keep class rikka.shizuku.** { *; }
 -keepclassmembers class rikka.shizuku.Shizuku {

@@ -93,4 +93,15 @@
     <string name="voice_fa">فارسی</string>
     <string name="voice_en">English</string>
     <string name="assistant_set">تنظیم به عنوان دستیار دیجیتال پیش‌فرض</string>
+    <string name="voice_engine_title">موتور صدای فارسی</string>
+    <string name="voice_engine_tiny">tiny-ava (آفلاین، پیش‌فرض)</string>
+    <string name="voice_engine_system">گفتار سیستم</string>
+    <string name="voice_engine_body">پاسخ فارسی با tiny-ava روی همین گوشی خوانده می‌شود. پاسخ انگلیسی با صدای سیستم است. اگر tiny-ava شروع نشود، همان پاسخ با صدای سیستم خوانده می‌شود و یک پیام کوتاه می‌آید.</string>
+    <string name="voice_person_title">صدای فارسی</string>
+    <string name="voice_person_parisa">پریسا</string>
+    <string name="voice_person_mana">مانا</string>
+    <string name="voice_preview">پیش‌نمایش</string>
+    <string name="voice_preview_en">پیش‌نمایش انگلیسی</string>
+    <string name="licenses_open">مجوزهای متن‌باز</string>
+    <string name="licenses_title">مجوزهای متن‌باز</string>
 </resources>

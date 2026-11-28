@@ -93,4 +93,15 @@
     <string name="voice_fa">فارسی</string>
     <string name="voice_en">English</string>
     <string name="assistant_set">Set as default digital assistant</string>
+    <string name="voice_engine_title">Persian voice engine</string>
+    <string name="voice_engine_tiny">tiny-ava (offline, default)</string>
+    <string name="voice_engine_system">System TTS</string>
+    <string name="voice_engine_body">Persian replies use tiny-ava on this phone. English replies use the system voice. If tiny-ava cannot start, that reply uses the system voice and a short notice.</string>
+    <string name="voice_person_title">Persian voice</string>
+    <string name="voice_person_parisa">Parisa</string>
+    <string name="voice_person_mana">Mana</string>
+    <string name="voice_preview">Preview</string>
+    <string name="voice_preview_en">Preview English</string>
+    <string name="licenses_open">Open-source licenses</string>
+    <string name="licenses_title">Open-source licenses</string>
 </resources>

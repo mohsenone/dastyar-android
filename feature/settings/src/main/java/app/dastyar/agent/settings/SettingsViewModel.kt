@@ -1,6 +1,7 @@
 package app.dastyar.agent.settings
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.dastyar.agent.data.AppLanguage
@@ -14,6 +15,8 @@ import app.dastyar.agent.data.MemoryRepository
 import app.dastyar.agent.data.ProviderRepository
 import app.dastyar.agent.data.RoutineEntity
 import app.dastyar.agent.data.RoutineRepository
+import app.dastyar.agent.data.PersianEnginePreference
+import app.dastyar.agent.data.PersianVoicePreference
 import app.dastyar.agent.data.SettingsStore
 import app.dastyar.agent.data.deviceLanguageTag
 import app.dastyar.agent.loop.AgentLoop
@@ -22,11 +25,15 @@ import app.dastyar.agent.security.ScreenLockRequiredException
 import app.dastyar.agent.security.SecretVault
 import app.dastyar.agent.tools.AutomationGate
 import app.dastyar.agent.tools.RoutineSchedulerPort
+import app.dastyar.agent.voice.SpeakOutcome
+import app.dastyar.agent.voice.VoiceController
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
@@ -53,6 +60,9 @@ data class SettingsUi(
     val a11yDisclosed: Boolean = false,
     val confirmMode: String = "sensitive",
     val voiceLanguage: String = "auto",
+    val persianEngine: String = PersianEnginePreference.TINY_AVA,
+    val persianVoice: String = PersianVoicePreference.PARISA,
+    val previewStatus: String = "",
     val disabledCategories: String = "",
     val disabledTools: String = "",
 )
@@ -71,7 +81,10 @@ class SettingsViewModel @Inject constructor(
     private val providers: ProviderRepository,
     private val loop: AgentLoop,
     private val confirm: ConfirmationBus,
+    private val voice: VoiceController,
 ) : ViewModel() {
+    private var previewJob: Job? = null
+    private var previewGen = 0
     private val filter = MutableStateFlow("" to null as Boolean?)
     private val _state = MutableStateFlow(SettingsUi())
     val state = _state.asStateFlow()
@@ -93,6 +106,8 @@ class SettingsViewModel @Inject constructor(
                         a11yDisclosed = snap.a11yDisclosed,
                         confirmMode = snap.confirmMode,
                         voiceLanguage = snap.voiceLanguage,
+                        persianEngine = snap.persianEngine,
+                        persianVoice = snap.persianVoice,
                         disabledCategories = snap.disabledCategories,
                         disabledTools = if (it.disabledTools == snap.disabledTools || it.disabledTools.isEmpty()) snap.disabledTools else it.disabledTools,
                         hardware = runCatching { vault.hardwareBacked() }.getOrDefault(false),
@@ -127,6 +142,102 @@ class SettingsViewModel @Inject constructor(
 
     fun setVoiceLanguage(language: String) {
         viewModelScope.launch { settings.setVoiceLanguage(language) }
+    }
+
+    fun setPersianEngine(engine: String) {
+        viewModelScope.launch { settings.setPersianEngine(engine) }
+    }
+
+    fun setPersianVoice(voiceName: String) {
+        viewModelScope.launch { settings.setPersianVoice(voiceName) }
+    }
+
+    fun previewPersian() = preview(
+        text = "سلام، من دستیار هستم. این صدای آفلاین فارسی است.",
+        language = "fa",
+        engine = _state.value.persianEngine,
+        voiceName = _state.value.persianVoice,
+        previewWav = _state.value.persianEngine != PersianEnginePreference.SYSTEM,
+    )
+
+    fun previewEnglish() = preview(
+        text = "Hello. This is the system voice.",
+        language = "en",
+        engine = PersianEnginePreference.SYSTEM,
+        voiceName = _state.value.persianVoice,
+        previewWav = false,
+    )
+
+    fun stopPreview() {
+        previewJob?.cancel()
+        voice.stopSpeaking()
+    }
+
+    private fun preview(
+        text: String,
+        language: String,
+        engine: String,
+        voiceName: String,
+        previewWav: Boolean,
+    ) {
+        val gen = ++previewGen
+        previewJob?.cancel()
+        voice.stopSpeaking()
+        val fa = _state.value.lang.startsWith("fa")
+        fun show(status: String) {
+            if (gen != previewGen) return
+            _state.update { it.copy(previewStatus = status) }
+        }
+        previewJob = viewModelScope.launch {
+            val started = SystemClock.elapsedRealtime()
+            try {
+                show(if (fa) "در حال بار کردن مدل…" else "Loading model…")
+                val report = voice.speakAwait(
+                    text = text,
+                    language = language,
+                    appLanguage = _state.value.lang,
+                    persianEngine = engine,
+                    persianVoice = voiceName,
+                    preview = previewWav,
+                    onPhase = { phase ->
+                        val label = when (phase) {
+                            "speaking" -> if (fa) "در حال گفتن…" else "Speaking…"
+                            else -> if (fa) "در حال بار کردن مدل…" else "Loading model…"
+                        }
+                        show(label)
+                    },
+                )
+                val ms = SystemClock.elapsedRealtime() - started
+                val status = when (report.outcome) {
+                    SpeakOutcome.Spoken -> if (report.fallbackReason != null) {
+                        val why = report.fallbackReason
+                        if (fa) "تمام شد در $ms ms؛ صدای سیستم ($why)" else "Done in $ms ms; system voice ($why)"
+                    } else if (fa) {
+                        "تمام شد در $ms ms"
+                    } else {
+                        "Done in $ms ms"
+                    }
+                    SpeakOutcome.Stopped -> if (fa) "متوقف شد" else "Stopped"
+                    else -> {
+                        val why = report.fallbackReason ?: report.outcome.name
+                        if (fa) "خطا: $why" else "Error: $why"
+                    }
+                }
+                show(status)
+            } catch (cancelled: CancellationException) {
+                show(if (fa) "متوقف شد" else "Stopped")
+                throw cancelled
+            } catch (error: Throwable) {
+                val why = error.javaClass.simpleName ?: "error"
+                show(if (fa) "خطا: $why" else "Error: $why")
+            }
+        }
+    }
+
+    override fun onCleared() {
+        previewJob?.cancel()
+        voice.stopSpeaking()
+        super.onCleared()
     }
 
     fun finishOnboarding() {

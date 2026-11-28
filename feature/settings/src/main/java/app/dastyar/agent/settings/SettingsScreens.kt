@@ -42,6 +42,7 @@ import app.dastyar.agent.ui.SectionHeader
 import app.dastyar.agent.ui.SettingsRow
 import app.dastyar.agent.ui.Space
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -138,6 +139,7 @@ fun SettingsScreen(
     onDisclosure: () -> Unit,
     onPermissions: () -> Unit,
     onPrivacy: () -> Unit,
+    onLicenses: () -> Unit = {},
     onPickFolder: () -> Unit,
     onConnectors: () -> Unit,
     onBack: () -> Unit,
@@ -148,6 +150,9 @@ fun SettingsScreen(
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val lang = state.lang
+    DisposableEffect(Unit) {
+        onDispose { vm.stopPreview() }
+    }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -177,6 +182,42 @@ fun SettingsScreen(
             FilterChip(selected = state.voiceLanguage == "auto", onClick = { vm.setVoiceLanguage("auto") }, label = { Text(stringResource(R.string.voice_auto)) })
             FilterChip(selected = state.voiceLanguage == "fa", onClick = { vm.setVoiceLanguage("fa") }, label = { Text(stringResource(R.string.voice_fa)) })
             FilterChip(selected = state.voiceLanguage == "en", onClick = { vm.setVoiceLanguage("en") }, label = { Text(stringResource(R.string.voice_en)) })
+        }
+        Text(stringResource(R.string.voice_engine_title), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.voice_engine_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
+            FilterChip(
+                selected = state.persianEngine != "system",
+                onClick = { vm.setPersianEngine("tinyava") },
+                label = { Text(stringResource(R.string.voice_engine_tiny)) },
+            )
+            FilterChip(
+                selected = state.persianEngine == "system",
+                onClick = { vm.setPersianEngine("system") },
+                label = { Text(stringResource(R.string.voice_engine_system)) },
+            )
+        }
+        Text(stringResource(R.string.voice_person_title), style = MaterialTheme.typography.titleSmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
+            FilterChip(
+                selected = state.persianVoice != "mana",
+                onClick = { vm.setPersianVoice("parisa") },
+                label = { Text(stringResource(R.string.voice_person_parisa)) },
+            )
+            FilterChip(
+                selected = state.persianVoice == "mana",
+                onClick = { vm.setPersianVoice("mana") },
+                label = { Text(stringResource(R.string.voice_person_mana)) },
+            )
+        }
+        Button(onClick = vm::previewPersian, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.voice_preview))
+        }
+        OutlinedButton(onClick = vm::previewEnglish, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.voice_preview_en))
+        }
+        if (state.previewStatus.isNotBlank()) {
+            Text(state.previewStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (voiceDiagnosticsTitle.isNotBlank()) {
             SectionHeader(voiceDiagnosticsTitle)
@@ -240,6 +281,9 @@ fun SettingsScreen(
         OutlinedButton(onClick = onPrivacy, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.settings_privacy))
         }
+        OutlinedButton(onClick = onLicenses, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.licenses_open))
+        }
         Button(onClick = onProviders, modifier = Modifier.fillMaxWidth()) { Text(t(lang, "ارائه‌دهندگان", "Providers")) }
         OutlinedButton(onClick = onDisclosure, modifier = Modifier.fillMaxWidth()) {
             Text(t(lang, "دسترس‌پذیری و افشا", "Accessibility disclosure"))
@@ -266,8 +310,8 @@ fun SettingsScreen(
             title = t(lang, "مدل آفلاین", "Offline model"),
             body = t(
                 lang,
-                "این نسخه مدل Gemini Nano یا فایل GGUF را همراه ندارد. گفتگو با کلید خودتان کار می‌کند. مدل روی دستگاه را بعداً می‌توان در حافظهٔ برنامه گذاشت.",
-                "This build does not bundle Gemini Nano or a GGUF file. Chat uses the key you add. A later build can load a model you place in app storage.",
+                "گفتگو هنوز مدل Gemini Nano یا فایل GGUF همراه ندارد و با کلید خودتان کار می‌کند. خواندن فارسی آفلاین با tiny-ava داخل همین برنامه است.",
+                "Chat still does not bundle Gemini Nano or a GGUF file. It uses the key you add. Offline Persian speech uses tiny-ava inside this app.",
             ),
         )
         SectionCard(
